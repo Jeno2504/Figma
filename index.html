@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<!--
+  Ex08 - Event Registration Web Application
+  Designed in Figma (frames -> sections below), code structured to match the design.
+
+  Figma frame            ->  HTML section
+  ---------------------------------------------
+  Frame 1: Home / Hero   ->  <header> + #hero
+  Frame 2: Event list    ->  #events
+  Frame 3: Register form ->  #register
+  Frame 4: Confirmation  ->  #ticket-modal (dialog) + #my-tickets
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gatherly - Event Registration</title>
+
+  <!-- Fonts used in the Figma text styles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+/* ---------- 1. Design tokens (Figma colour / text / effect styles) ---------- */
+:root {
+  --ink: #16213e;
+  --paper: #f5f7fb;
+  --card: #ffffff;
+  --teal: #0e7c86;
+  --teal-dark: #0a5c64;
+  --amber: #f2a93b;
+  --line: #d9deea;
+  --muted: #5a6480;
+  --danger: #b3261e;
+  --font-head: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --shadow: 0 6px 20px rgba(22, 33, 62, 0.12);
+  --radius: 10px;
+}
+
+/* ---------- 2. Base + layout ---------- */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+}
+h1, h2, h3 { font-family: var(--font-head); line-height: 1.15; margin: 0 0 0.5rem; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; }
+h2 { font-size: 1.9rem; font-weight: 700; }
+h3 { font-size: 1.25rem; font-weight: 700; }
+
+.site-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1rem clamp(1rem, 5vw, 4rem);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 10;
+}
+.logo { font-family: var(--font-head); font-weight: 800; font-size: 1.4rem; color: var(--ink); text-decoration: none; }
+.site-header nav { display: flex; gap: 1.5rem; }
+.site-header nav a { color: var(--ink); text-decoration: none; font-weight: 600; }
+.site-header nav a:hover { color: var(--teal); }
+
+.section { padding: 3.5rem clamp(1rem, 5vw, 4rem); max-width: 1100px; margin: 0 auto; }
+.section-intro { color: var(--muted); margin: 0 0 1.5rem; max-width: 60ch; }
+
+.hero {
+  display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: center;
+  padding: 4rem clamp(1rem, 5vw, 4rem); max-width: 1100px; margin: 0 auto;
+}
+.hero-text p { color: var(--muted); max-width: 46ch; margin: 1rem 0 1.5rem; }
+
+/* ---------- 3. Components ---------- */
+.btn {
+  display: inline-block; padding: 0.7rem 1.4rem; border-radius: var(--radius);
+  border: 2px solid transparent; font: 600 1rem var(--font-body);
+  cursor: pointer; text-decoration: none;
+}
+.btn-primary { background: var(--teal); color: #fff; }
+.btn-primary:hover { background: var(--teal-dark); }
+.btn-ghost { background: transparent; border-color: var(--line); color: var(--ink); }
+.btn-ghost:hover { border-color: var(--ink); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--amber); outline-offset: 2px;
+}
+
+.ticket { display: flex; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.ticket-main { flex: 1; padding: 1.25rem 1.5rem; }
+.ticket-stub { width: 110px; padding: 1.25rem 1rem; background: var(--amber); border-left: 2px dashed var(--ink); text-align: center; }
+.ticket-label { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.ticket-stub .ticket-label { color: var(--ink); }
+.ticket-event { margin: 0.25rem 0; font: 700 1.35rem var(--font-head); }
+.ticket-meta { margin: 0; color: var(--muted); }
+.ticket-seat { margin: 0.25rem 0 0; font: 800 1.6rem var(--font-head); }
+.ticket-id { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--muted); }
+.ticket-sample { transform: rotate(-3deg); }
+
+.event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.25rem; }
+.event-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.25rem; display: flex; flex-direction: column; gap: 0.4rem;
+}
+.event-card p { margin: 0; color: var(--muted); }
+.event-card .seats { font-weight: 600; color: var(--teal-dark); }
+.event-card .seats.low { color: var(--danger); }
+.event-card .btn { margin-top: auto; align-self: flex-start; }
+
+.section-form form {
+  max-width: 560px; display: grid; gap: 1.1rem; background: var(--card);
+  padding: 1.75rem; border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.field { display: grid; gap: 0.3rem; }
+.field label { font-weight: 600; }
+.optional { font-weight: 400; color: var(--muted); }
+.field input[type="text"], .field input[type="email"], .field input[type="tel"],
+.field input[type="number"], .field select {
+  padding: 0.65rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px;
+  font: inherit; background: #fff;
+}
+.field.invalid input, .field.invalid select { border-color: var(--danger); }
+.hint { font-size: 0.9rem; color: var(--muted); }
+.error { font-size: 0.9rem; color: var(--danger); min-height: 1em; }
+.field-check { grid-template-columns: auto 1fr; align-items: center; column-gap: 0.6rem; }
+.field-check .error { grid-column: 1 / -1; }
+
+.ticket-list { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.empty { color: var(--muted); }
+
+dialog { border: none; border-radius: var(--radius); padding: 1.75rem; width: min(480px, 92vw); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(22, 33, 62, 0.55); }
+.modal-note { color: var(--muted); font-size: 0.95rem; }
+
+.site-footer { text-align: center; padding: 2rem 1rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+/* ---------- 4. Responsive rules ---------- */
+@media (max-width: 800px) {
+  .hero { grid-template-columns: 1fr; }
+  .ticket-sample { transform: none; }
+  .site-header nav { gap: 1rem; font-size: 0.95rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Navigation bar (Auto Layout row in Figma) ===== -->
+  <header class="site-header">
+    <a class="logo" href="#hero">Gatherly</a>
+    <nav aria-label="Main">
+      <a href="#events">Events</a>
+      <a href="#register">Register</a>
+      <a href="#my-tickets">My tickets</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- ===== Frame 1: Hero ===== -->
+    <section id="hero" class="hero">
+      <div class="hero-text">
+        <h1>Pick an event. Get your ticket.</h1>
+        <p>Browse upcoming workshops, talks and contests, then reserve your seat in under a minute.</p>
+        <a class="btn btn-primary" href="#events">See events</a>
+      </div>
+
+      <!-- Decorative sample ticket -->
+      <div class="ticket ticket-sample" aria-hidden="true">
+        <div class="ticket-main">
+          <p class="ticket-label">Admit one</p>
+          <p class="ticket-event">Design Sprint Workshop</p>
+          <p class="ticket-meta">14 Jan 2027 &middot; Seminar Hall</p>
+        </div>
+        <div class="ticket-stub">
+          <p class="ticket-label">Seat</p>
+          <p class="ticket-seat">A-24</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Frame 2: Event list (cards are generated by the script below) ===== -->
+    <section id="events" class="section">
+      <h2>Upcoming events</h2>
+      <p class="section-intro">Choose an event to start your registration.</p>
+      <div id="event-grid" class="event-grid"></div>
+    </section>
+
+    <!-- ===== Frame 3: Registration form ===== -->
+    <section id="register" class="section section-form">
+      <h2>Register for an event</h2>
+      <p class="section-intro">All fields are required unless marked optional.</p>
+
+      <form id="reg-form" novalidate>
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input id="fullName" name="fullName" type="text" autocomplete="name" required />
+          <span class="error" data-error-for="fullName"></span>
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required />
+          <span class="error" data-error-for="email"></span>
+        </div>
+
+        <div class="field">
+          <label for="phone">Mobile number</label>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" placeholder="10 digits" required />
+          <span class="error" data-error-for="phone"></span>
+        </div>
+
+        <div class="field">
+          <label for="college">College or company <span class="optional">(optional)</span></label>
+          <input id="college" name="college" type="text" />
+        </div>
+
+        <div class="field">
+          <label for="eventSelect">Event</label>
+          <select id="eventSelect" name="eventSelect" required>
+            <option value="">Select an event</option>
+          </select>
+          <span class="error" data-error-for="eventSelect"></span>
+        </div>
+
+        <div class="field">
+          <label for="seats">Number of seats</label>
+          <input id="seats" name="seats" type="number" min="1" max="5" value="1" required />
+          <span class="hint" id="seat-hint">You can book up to 5 seats at a time.</span>
+          <span class="error" data-error-for="seats"></span>
+        </div>
+
+        <div class="field field-check">
+          <input id="agree" name="agree" type="checkbox" required />
+          <label for="agree">I agree to receive event updates by email.</label>
+          <span class="error" data-error-for="agree"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Get my ticket</button>
+      </form>
+    </section>
+
+    <!-- ===== Saved registrations (read from localStorage) ===== -->
+    <section id="my-tickets" class="section">
+      <h2>My tickets</h2>
+      <div id="ticket-list" class="ticket-list"></div>
+      <button id="clear-btn" class="btn btn-ghost" type="button" hidden>Clear all tickets</button>
+    </section>
+
+  </main>
+
+  <!-- ===== Frame 4: Confirmation dialog ===== -->
+  <dialog id="ticket-modal" aria-labelledby="modal-title">
+    <h2 id="modal-title">You're registered</h2>
+    <div id="modal-ticket"></div>
+    <p class="modal-note">A copy is saved under "My tickets" on this device.</p>
+    <button id="modal-close" class="btn btn-primary" type="button">Done</button>
+  </dialog>
+
+  <footer class="site-footer">
+    <p>Gatherly &middot; Ex08 Figma UI project</p>
+  </footer>
+
+  <script>
+/* ---------- 1. Event data (sample content) ---------- */
+const EVENTS = [
+  { id: "ev1", name: "Design Sprint Workshop", date: "2027-01-14", venue: "Seminar Hall",    seats: 60,  blurb: "Learn the five-day design sprint method in one afternoon." },
+  { id: "ev2", name: "Web Dev Bootcamp",       date: "2027-01-21", venue: "Computer Lab 2",  seats: 40,  blurb: "Build and deploy a responsive site with HTML, CSS and JavaScript." },
+  { id: "ev3", name: "Hackathon 24",           date: "2027-02-05", venue: "Main Auditorium", seats: 120, blurb: "Team up and build a working prototype in 24 hours." },
+  { id: "ev4", name: "AI Tech Talk",           date: "2027-02-12", venue: "Conference Room", seats: 80,  blurb: "Guest speakers share how AI tools are used in real projects." },
+  { id: "ev5", name: "Figma UI Contest",       date: "2027-02-19", venue: "Design Studio",   seats: 30,  blurb: "Design a mobile app screen in Figma and present it to judges." },
+  { id: "ev6", name: "Career Meet-up",         date: "2027-03-02", venue: "Open Ground",     seats: 150, blurb: "Meet recruiters and alumni and get your resume reviewed." }
+];
+
+const STORAGE_KEY = "gatherly_tickets";   // key used in localStorage
+const MAX_SEATS_PER_BOOKING = 5;
+
+/* ---------- 2. Helpers ---------- */
+
+// Read saved tickets (returns [] if nothing is saved or data is broken)
+function loadTickets() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+// Save tickets array back to localStorage
+function saveTickets(tickets) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+}
+
+// Shortcut for document.querySelector
+const $ = (selector) => document.querySelector(selector);
+
+// Turn "2027-01-14" into "14 Jan 2027"
+function formatDate(iso) {
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric"
+  });
+}
+
+// How many seats are still free for an event
+function seatsLeft(eventId) {
+  const event = EVENTS.find((e) => e.id === eventId);
+  const booked = loadTickets()
+    .filter((t) => t.eventId === eventId)
+    .reduce((sum, t) => sum + t.seats, 0);
+  return event.seats - booked;
+}
+
+// Build a ticket ID such as GT-4821
+function makeTicketId() {
+  return "GT-" + Math.floor(1000 + Math.random() * 9000);
+}
+
+// Build the ticket HTML (used in the dialog and in "My tickets").
+// Text is set with textContent, so user input can never inject HTML.
+function buildTicketElement(ticket) {
+  const wrap = document.createElement("div");
+  wrap.className = "ticket";
+
+  const main = document.createElement("div");
+  main.className = "ticket-main";
+
+  const label = document.createElement("p");
+  label.className = "ticket-label";
+  label.textContent = "Admit " + ticket.seats;
+
+  const name = document.createElement("p");
+  name.className = "ticket-event";
+  name.textContent = ticket.eventName;
+
+  const meta = document.createElement("p");
+  meta.className = "ticket-meta";
+  meta.textContent = formatDate(ticket.date) + " \u00b7 " + ticket.venue;
+
+  const holder = document.createElement("p");
+  holder.className = "ticket-id";
+  holder.textContent = ticket.fullName + " \u00b7 " + ticket.email;
+
+  main.append(label, name, meta, holder);
+
+  const stub = document.createElement("div");
+  stub.className = "ticket-stub";
+
+  const stubLabel = document.createElement("p");
+  stubLabel.className = "ticket-label";
+  stubLabel.textContent = "Ticket ID";
+
+  const stubId = document.createElement("p");
+  stubId.className = "ticket-seat";
+  stubId.textContent = ticket.id;
+
+  stub.append(stubLabel, stubId);
+  wrap.append(main, stub);
+  return wrap;
+}
+
+/* ---------- 3. Render events + dropdown ---------- */
+
+function renderEvents() {
+  const grid = $("#event-grid");
+  const select = $("#eventSelect");
+  grid.innerHTML = "";
+
+  // Keep the first "Select an event" option, remove the rest, then refill
+  select.length = 1;
+
+  EVENTS.forEach((ev) => {
+    const left = seatsLeft(ev.id);
+
+    // --- Event card ---
+    const card = document.createElement("article");
+    card.className = "event-card";
+
+    const title = document.createElement("h3");
+    title.textContent = ev.name;
+
+    const when = document.createElement("p");
+    when.textContent = formatDate(ev.date) + " \u00b7 " + ev.venue;
+
+    const about = document.createElement("p");
+    about.textContent = ev.blurb;
+
+    const seats = document.createElement("p");
+    seats.className = "seats" + (left <= 10 ? " low" : "");
+    seats.textContent = left > 0 ? left + " seats left" : "Sold out";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-primary";
+    btn.textContent = "Register";
+    btn.disabled = left <= 0;
+    // Clicking Register pre-selects this event in the form and scrolls to it
+    btn.addEventListener("click", () => {
+      select.value = ev.id;
+      updateSeatHint();
+      $("#register").scrollIntoView({ behavior: "smooth" });
+      $("#fullName").focus({ preventScroll: true });
+    });
+
+    card.append(title, when, about, seats, btn);
+    grid.append(card);
+
+    // --- Dropdown option (sold-out events are disabled) ---
+    const opt = document.createElement("option");
+    opt.value = ev.id;
+    opt.textContent = ev.name + (left > 0 ? "" : " (sold out)");
+    opt.disabled = left <= 0;
+    select.append(opt);
+  });
+}
+
+// Show remaining seats under the seat counter when an event is chosen
+function updateSeatHint() {
+  const id = $("#eventSelect").value;
+  const hint = $("#seat-hint");
+  hint.textContent = id
+    ? seatsLeft(id) + " seats left. You can book up to " + MAX_SEATS_PER_BOOKING + " at a time."
+    : "You can book up to " + MAX_SEATS_PER_BOOKING + " seats at a time.";
+}
+
+/* ---------- 4. Form validation ---------- */
+
+const form = $("#reg-form");
+
+// Show or clear an error message for one field
+function setError(name, message) {
+  const holder = form.querySelector('[data-error-for="' + name + '"]');
+  holder.textContent = message;
+  holder.closest(".field").classList.toggle("invalid", Boolean(message));
+}
+
+// Check every field. Returns true only when all values are valid.
+function validateForm() {
+  let ok = true;
+  const data = new FormData(form);
+
+  const fullName = (data.get("fullName") || "").trim();
+  const email = (data.get("email") || "").trim();
+  const phone = (data.get("phone") || "").trim();
+  const eventId = data.get("eventSelect");
+  const seats = Number(data.get("seats"));
+
+  // Name: at least 3 characters
+  if (fullName.length < 3) { setError("fullName", "Enter your full name (at least 3 letters)."); ok = false; }
+  else setError("fullName", "");
+
+  // Email: simple pattern check
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("email", "Enter a valid email, like name@example.com."); ok = false; }
+  else setError("email", "");
+
+  // Phone: exactly 10 digits
+  if (!/^\d{10}$/.test(phone)) { setError("phone", "Enter a 10-digit mobile number."); ok = false; }
+  else setError("phone", "");
+
+  // Event: must be chosen
+  if (!eventId) { setError("eventSelect", "Select an event."); ok = false; }
+  else setError("eventSelect", "");
+
+  // Seats: whole number between 1 and the max, and not more than seats left
+  if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING) {
+    setError("seats", "Choose between 1 and " + MAX_SEATS_PER_BOOKING + " seats.");
+    ok = false;
+  } else if (eventId && seats > seatsLeft(eventId)) {
+    setError("seats", "Only " + seatsLeft(eventId) + " seats are left for this event.");
+    ok = false;
+  } else {
+    setError("seats", "");
+  }
+
+  // Checkbox: must be ticked
+  if (!form.agree.checked) { setError("agree", "Tick this box to continue."); ok = false; }
+  else setError("agree", "");
+
+  return ok;
+}
+
+/* ---------- 5. Submit -> ticket -> confirmation ---------- */
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();                 // stop the page from reloading
+  if (!validateForm()) return;        // show errors and stop
+
+  const data = new FormData(form);
+  const ev = EVENTS.find((x) => x.id === data.get("eventSelect"));
+
+  // Build the ticket object that we store and display
+  const ticket = {
+    id: makeTicketId(),
+    eventId: ev.id,
+    eventName: ev.name,
+    date: ev.date,
+    venue: ev.venue,
+    fullName: data.get("fullName").trim(),
+    email: data.get("email").trim(),
+    seats: Number(data.get("seats"))
+  };
+
+  // Save it
+  const tickets = loadTickets();
+  tickets.push(ticket);
+  saveTickets(tickets);
+
+  // Show confirmation dialog with the new ticket
+  const modalTicket = $("#modal-ticket");
+  modalTicket.innerHTML = "";
+  modalTicket.append(buildTicketElement(ticket));
+  $("#ticket-modal").showModal();
+
+  // Reset form and refresh seat counts and the ticket list
+  form.reset();
+  updateSeatHint();
+  renderEvents();
+  renderTickets();
+});
+
+// Clear the error as soon as the user edits a field
+form.addEventListener("input", (e) => {
+  if (e.target.name) setError(e.target.name, "");
+});
+
+$("#eventSelect").addEventListener("change", updateSeatHint);
+$("#modal-close").addEventListener("click", () => $("#ticket-modal").close());
+
+/* ---------- 6. My tickets ---------- */
+
+function renderTickets() {
+  const list = $("#ticket-list");
+  const clearBtn = $("#clear-btn");
+  const tickets = loadTickets();
+  list.innerHTML = "";
+
+  // Empty state: tell the user what to do next
+  if (tickets.length === 0) {
+    const msg = document.createElement("p");
+    msg.className = "empty";
+    msg.textContent = "No tickets yet. Register for an event to get one.";
+    list.append(msg);
+    clearBtn.hidden = true;
+    return;
+  }
+
+  tickets.forEach((t) => list.append(buildTicketElement(t)));
+  clearBtn.hidden = false;
+}
+
+$("#clear-btn").addEventListener("click", () => {
+  if (confirm("Delete all saved tickets from this device?")) {
+    localStorage.removeItem(STORAGE_KEY);
+    renderEvents();
+    renderTickets();
+  }
+});
+
+/* ---------- Start the app ---------- */
+renderEvents();
+renderTickets();
+updateSeatHint();
+  </script>
+</body>
+</html>
